@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F766E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<title>Tempo Scanner DN</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root{--ink:#0F172A;--mute:#475569;--line:#CBD5E1;--brand:#0F766E}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#E6EDF5;color:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+  header{background:linear-gradient(120deg,#0F172A,#115E59 60%,#0E7490);color:#fff;padding:12px 14px calc(12px);padding-top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0;flex:1}header small{display:block;font-size:11px;color:#A5F3FC;font-weight:normal}
+  header button{border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;width:40px;height:40px;font-size:18px}
+  #net{font-size:10px;font-weight:bold;border-radius:999px;padding:3px 8px;background:#16A34A}#net.off{background:#DC2626}
+  main{padding:12px;max-width:640px;margin:0 auto}
+  .modes{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .modes button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 2px;font-weight:bold;font-size:12px;color:#334155;font-family:inherit}
+  .modes button span{display:block;font-size:20px}
+  .modes button.on{color:#fff;border-color:var(--c);background:var(--c)}
+  .al{display:flex;gap:6px;margin-top:8px}
+  select,input{width:100%;border:2px solid var(--line);border-radius:12px;padding:11px;font-family:inherit;font-size:14px;background:#fff}
+  select.need{border-color:#DC2626;box-shadow:0 0 0 3px #FECACA}
+  #alSel{border-color:#F59E0B;background:#FFF8E1;font-weight:bold}
+  .cam{position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#0F172A;min-height:220px}
+  #reader{width:100%}#reader video{object-fit:cover}
+  #reader img[alt="Info icon"],#reader__dashboard_section_csr span{display:none!important}
+  .camBar{display:flex;gap:6px;margin-top:8px}
+  .camBar button{flex:1;border:0;border-radius:12px;padding:12px;font-weight:bold;font-size:14px;font-family:inherit;color:#fff;background:#0F766E}
+  .camBar button.s{flex:none;background:#334155;width:52px}
+  .camBar button.stop{background:#B91C1C}
+  #flash{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s}
+  .man{display:flex;gap:6px;margin-top:8px}.man button{border:0;border-radius:12px;padding:0 16px;background:#0F172A;color:#fff;font-weight:bold;font-family:inherit}
+  #big{display:none;margin-top:10px;border-radius:16px;padding:14px;text-align:center;font-weight:bold;font-size:17px;line-height:1.35}
+  #big small{display:block;font-size:12px;font-weight:normal;margin-top:3px}
+  h2{font-size:14px;margin:16px 2px 6px;display:flex;justify-content:space-between;align-items:center}
+  h2 span{font-size:11px;color:var(--mute);font-weight:normal}
+  .it{background:#fff;border:1px solid var(--line);border-left:6px solid #94A3B8;border-radius:12px;padding:9px 11px;margin-top:7px}
+  .it .t{display:flex;justify-content:space-between;align-items:center;gap:6px}
+  .it b{font-size:16px;letter-spacing:.02em}.it .m{font-size:11.5px;color:var(--mute);margin-top:3px;line-height:1.45}
+  .pill{font-size:10.5px;font-weight:bold;border-radius:999px;padding:3px 9px;color:#fff;white-space:nowrap}
+  .it button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;font-size:11px;font-family:inherit}
+  .sheet{position:fixed;inset:0;background:rgba(15,23,42,.55);display:none;align-items:flex-end;z-index:20}
+  .sheet.on{display:flex}
+  .panel{background:#fff;width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+  .panel h3{margin:0 0 10px}.panel label{display:block;font-size:11px;font-weight:bold;color:var(--mute);margin:10px 0 4px}
+  .panel .row{display:flex;gap:8px;margin-top:14px}.panel .row button{flex:1;border:0;border-radius:12px;padding:12px;font-weight:bold;font-family:inherit}
+  .p1{background:#0F766E;color:#fff}.p2{background:#E2E8F0;color:#334155}
+  #setMsg{font-size:12px;margin-top:8px;min-height:16px}
+  .hint{font-size:11px;color:var(--mute);margin:6px 2px}
+  .stp{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin-top:6px}.stp i{height:7px;border-radius:4px;background:#E2E8F0;display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1>📷 Scanner DN <small id="hSub">belum terhubung</small></h1>
+  <span id="net">online</span>
+  <button id="btnSet" aria-label="Pengaturan">⚙️</button>
+</header>
+
+<main>
+  <div class="modes" id="modes"></div>
+  <div class="al"><select id="alSel"></select></div>
+  <input id="cat" placeholder="catatan (opsional) · ikut tersimpan" style="margin-top:6px">
+
+  <div class="cam"><div id="reader"></div><div id="flash"></div></div>
+  <div class="camBar">
+    <button id="btnCam">📷 Mulai Kamera</button>
+    <button class="s" id="btnTorch" title="Senter">🔦</button>
+    <button class="s" id="btnFlip" title="Ganti kamera">🔄</button>
+  </div>
+  <div class="man"><input id="manual" inputmode="numeric" placeholder="atau ketik / tempel No DN…"><button id="btnMan">Kirim</button></div>
+  <div class="hint">Arahkan kamera ke QR / barcode tiket DN. Nomor DN (8–12 digit) diambil otomatis. DN yang sama tidak dikirim dua kali dalam 5 detik.</div>
+
+  <div id="big"></div>
+
+  <h2>🧾 Hasil scan <span id="qInfo"></span></h2>
+  <div id="list"></div>
+</main>
+
+<div class="sheet" id="sheet"><div class="panel">
+  <h3>⚙️ Pengaturan</h3>
+  <label>URL Web App Apps Script (diakhiri /exec)</label>
+  <input id="sApi" placeholder="https://script.google.com/macros/s/…/exec">
+  <label>Token (menu Tempo Tools → Scanner HP)</label>
+  <input id="sTok" placeholder="token">
+  <label>Nama petugas (opsional, ikut di catatan)</label>
+  <input id="sNama" placeholder="mis. Mike">
+  <div id="setMsg"></div>
+  <div class="row"><button class="p2" id="sTutup">Tutup</button><button class="p1" id="sSimpan">💾 Simpan & Tes</button></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+             set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+
+// ---------- mode ----------
+const MODES = {
+  'DN Prioritas': { ic: '🔥', t: 'Prioritas', c: '#C2410C', wajib: false, al: ['PO hampir expired', 'Permintaan sales / customer', 'Kirim hari ini', 'Customer key account', 'Lainnya'] },
+  'DN Batal':     { ic: '❌', t: 'Batal', c: '#B91C1C', wajib: true },
+  'DN Revisi':    { ic: '✏️', t: 'Revisi', c: '#6D28D9', wajib: true },
+  'DN Hold':      { ic: '⏸️', t: 'Hold', c: '#334155', wajib: false, al: ['Tunggu konfirmasi sales', 'Stok kosong / tunggu barang', 'Kredit limit / blokir', 'Permintaan customer', 'Lainnya'] },
+  'CEK':          { ic: '🔎', t: 'Cek', c: '#0E7490', wajib: false, al: [] }
+};
+const CFG = { api: LS.get('tt_api', ''), tok: LS.get('tt_tok', ''), nama: LS.get('tt_nama', ''), alasan: LS.get('tt_alasan', ['PO Expired', 'PO lewat tanggal kirim', 'Konfirmasi sales: dibatalkan']) };
+let MODE = LS.get('tt_mode', 'DN Batal');
+
+// setup otomatis dari link QR: …/#api=<url>&t=<token>
+(function () {
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('api') && h.get('t')) {
+    CFG.api = h.get('api'); CFG.tok = h.get('t'); LS.set('tt_api', CFG.api); LS.set('tt_tok', CFG.tok);
+    history.replaceState(null, '', location.pathname);
+  }
+})();
+
+function renderModes() {
+  $('modes').innerHTML = Object.keys(MODES).map(m => `<button data-m="${m}" class="${m === MODE ? 'on' : ''}" style="--c:${MODES[m].c}"><span>${MODES[m].ic}</span>${MODES[m].t}</button>`).join('');
+  $('modes').querySelectorAll('button').forEach(b => b.onclick = () => { MODE = b.dataset.m; LS.set('tt_mode', MODE); renderModes(); });
+  const M = MODES[MODE], list = M.al || CFG.alasan;
+  const keep = LS.get('tt_al_' + MODE, '');
+  $('alSel').style.display = MODE === 'CEK' ? 'none' : '';
+  $('cat').style.display = MODE === 'CEK' ? 'none' : '';
+  $('alSel').innerHTML = `<option value="">${M.wajib ? '— pilih alasan (wajib) —' : '— tanpa keterangan —'}</option>` +
+    list.map(a => `<option ${a === keep ? 'selected' : ''}>${esc(a)}</option>`).join('');
+}
+$('alSel').onchange = () => { LS.set('tt_al_' + MODE, $('alSel').value); $('alSel').classList.remove('need'); };
+
+// ---------- API ----------
+async function api(body) {
+  if (!CFG.api || !CFG.tok) throw new Error('Belum diatur — buka ⚙️ Pengaturan');
+  const r = await fetch(CFG.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                                   body: JSON.stringify(Object.assign({ token: CFG.tok }, body)) });
+  const txt = await r.text();
+  let j; try { j = JSON.parse(txt); } catch (e) { throw new Error('Respon bukan JSON — cek akses deploy "Anyone" & URL /exec'); }
+  if (!j.ok) throw new Error(j.error || 'gagal');
+  return j;
+}
+
+// ---------- antrian (tetap tersimpan walau sinyal putus) ----------
+let Q = LS.get('tt_q', []), LOG = LS.get('tt_log', []), busy = false;
+const simpanQ = () => { LS.set('tt_q', Q); LS.set('tt_log', LOG.slice(0, 80)); };
+function tambah(dn, sumber) {
+  const M = MODES[MODE];
+  if (MODE !== 'CEK' && M.wajib && !$('alSel').value) {
+    $('alSel').classList.add('need'); tampilBig('⚠ Pilih alasan dulu', 'DN ' + dn + ' belum dikirim', '#FEF3C7', '#B45309'); bunyi(false); return;
+  }
+  const al = [$('alSel').value, $('cat').value.trim(), CFG.nama ? 'oleh ' + CFG.nama : ''].filter(Boolean).join(' · ');
+  const it = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), dn, mode: MODE, al, st: 'antri', t: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
+  Q.push(it); LOG.unshift(it); simpanQ(); renderList(); kirim();
+}
+async function kirim() {
+  if (busy || !Q.length) return;
+  if (!navigator.onLine) { setNet(false); return; }
+  busy = true;
+  const it = Q[0];
+  try {
+    if (it.mode === 'CEK') {
+      const r = await api({ action: 'cek', dn: it.dn });
+      const x = (r.list || [])[0] || {};
+      it.st = 'ok'; it.k = x.k; it.tahap = x.tahap; it.step = x.step; it.info = [x.cust, x.peracik && 'peracik ' + x.peracik, x.pick && 'pick ' + x.pick, x.gi && 'GI ' + x.gi].filter(Boolean).join(' · ');
+      it.lbl = x.lbl ? x.lbl + (x.lblAl ? ' · ' + x.lblAl : '') : '';
+      tampilBig('🔎 ' + it.dn, (x.tahap || '-') + (it.lbl ? ' · ' + it.lbl : ''), '#E0F2FE', '#075985'); bunyi(x.k !== 'x');
+    } else {
+      const r = await api({ action: 'scan', mode: it.mode, dn: it.dn, alasan: it.al });
+      const x = (r.res || [])[0] || {};
+      it.st = !x.ok ? 'dup' : x.found ? 'ok' : 'nf';
+      it.info = x.ok ? (x.found ? [x.outlet, x.pic && 'PIC ' + x.pic, x.status].filter(Boolean).join(' · ') : 'tidak ditemukan di VL06O / Timwas — tetap dicatat')
+                     : 'sudah tercatat ' + x.jenis + (x.alasan ? ' · ' + x.alasan : '');
+      if (x.upd) it.info = 'alasan diperbarui → ' + x.alasan;
+      it.cnt = r.cnt;
+      const M = MODES[it.mode];
+      tampilBig(!x.ok ? '⚠ ' + it.dn + ' sudah tercatat' : M.ic + ' ' + it.dn + ' → ' + M.t.toUpperCase(), it.info,
+                !x.ok ? '#FEF3C7' : '#fff', !x.ok ? '#B45309' : M.c);
+      bunyi(x.ok && x.found);
+      if (r.cnt) $('hSub').textContent = '❌ ' + r.cnt.BATAL + ' · 🔥 ' + r.cnt.PRIORITAS + ' · ✏️ ' + r.cnt.REVISI + ' · ⏸️ ' + r.cnt.HOLD;
+    }
+    Q.shift(); setNet(true);
+  } catch (e) {
+    if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)) { setNet(false); busy = false; renderList(); setTimeout(kirim, 5000); return; }
+    it.st = 'err'; it.info = e.message; Q.shift();
+    tampilBig('❌ ' + it.dn, e.message, '#FEE2E2', '#B91C1C'); bunyi(false);
+  }
+  busy = false; simpanQ(); renderList(); kirim();
+}
+async function batal(id) {
+  const it = LOG.find(x => x.id === id); if (!it) return;
+  try { await api({ action: 'undo', mode: it.mode, dn: it.dn }); it.st = 'undo'; it.info = 'dihapus dari sheet'; simpanQ(); renderList(); }
+  catch (e) { alert(e.message); }
+}
+const KC = { r: '#DC2626', a: '#D97706', b: '#7C3AED', s: '#0284C7', g: '#16A34A', c: '#7F1D1D', x: '#64748B' };
+function renderList() {
+  $('qInfo').textContent = Q.length ? '⏳ ' + Q.length + ' antri' : LOG.length ? LOG.length + ' scan' : '';
+  $('list').innerHTML = LOG.slice(0, 40).map(x => {
+    const M = MODES[x.mode] || MODES['DN Batal'];
+    const st = { antri: ['⏳ antri', '#94A3B8'], ok: [M.ic + ' ' + M.t, M.c], nf: ['⚠ tidak ditemukan', '#D97706'], dup: ['sudah ada', '#B45309'], err: ['gagal', '#DC2626'], undo: ['dihapus', '#64748B'] }[x.st];
+    const bar = x.mode === 'CEK' && x.step != null ? '<div class="stp">' + [1, 2, 3, 4, 5].map(i => `<i style="background:${i <= x.step ? KC[x.k] || '#64748B' : '#E2E8F0'}"></i>`).join('') + '</div>' : '';
+    return `<div class="it" style="border-left-color:${x.mode === 'CEK' ? KC[x.k] || '#0E7490' : st[1]}"><div class="t"><b>${esc(x.dn)}</b>
+      <span><span class="pill" style="background:${x.mode === 'CEK' ? KC[x.k] || '#0E7490' : st[1]}">${x.mode === 'CEK' ? esc(x.tahap || '🔎 cek') : st[0]}</span>
+      ${x.st === 'ok' && x.mode !== 'CEK' ? `<button data-u="${x.id}">hapus</button>` : ''}</span></div>
+      <div class="m">${esc(x.t)}${x.al ? ' · ' + esc(x.al) : ''}${x.info ? '<br>' + esc(x.info) : ''}${x.lbl ? '<br>🏷️ ' + esc(x.lbl) : ''}</div>${bar}</div>`;
+  }).join('') || '<div class="hint" style="text-align:center;padding:20px">Belum ada scan.</div>';
+  $('list').querySelectorAll('[data-u]').forEach(b => b.onclick = () => { if (confirm('Hapus DN ini dari sheet?')) batal(b.dataset.u); });
+}
+function setNet(on) { $('net').textContent = on ? 'online' : 'offline'; $('net').classList.toggle('off', !on); }
+addEventListener('online', () => { setNet(true); kirim(); });
+addEventListener('offline', () => setNet(false));
+
+function tampilBig(a, b, bg, col) {
+  const el = $('big'); el.style.display = 'block'; el.style.background = bg; el.style.color = col; el.style.border = '2px solid ' + col;
+  el.innerHTML = esc(a) + (b ? '<small>' + esc(b) + '</small>' : '');
+}
+let AC = null;
+function bunyi(ok) {
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.frequency.value = ok ? 1200 : 380; g.gain.value = 0.1; o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + (ok ? 0.1 : 0.3));
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(ok ? 60 : [90, 60, 90]);
+  const f = $('flash'); f.style.background = ok ? 'rgba(22,163,74,.45)' : 'rgba(220,38,38,.45)'; f.style.opacity = 1; setTimeout(() => f.style.opacity = 0, 250);
+}
+
+// ---------- ambil No DN dari isi QR / barcode ----------
+function ambilDN(txt) {
+  const s = String(txt || '').trim();
+  if (/^\d{8,12}$/.test(s)) return [s];
+  const angka = s.match(/\d+/g) || [];                       // tanpa lookbehind → aman untuk iPhone lama
+  const m = angka.filter(x => x.length === 10).length ? angka.filter(x => x.length === 10) : angka.filter(x => x.length >= 8 && x.length <= 12);
+  return Array.from(new Set(m));
+}
+const TERAKHIR = {};
+function hasilScan(txt) {
+  const dns = ambilDN(txt);
+  if (!dns.length) { tampilBig('⚠ Kode tidak berisi No DN', String(txt).slice(0, 60), '#FEF3C7', '#B45309'); bunyi(false); return; }
+  const now = Date.now();
+  dns.forEach(dn => { if (TERAKHIR[dn] && now - TERAKHIR[dn] < 5000) return; TERAKHIR[dn] = now; tambah(dn, 'kamera'); });
+}
+
+// ---------- kamera ----------
+let QR = null, jalan = false, kamList = [], kamIdx = LS.get('tt_cam', -1), torch = false;
+const FMT = window.Html5QrcodeSupportedFormats || {};
+async function mulai() {
+  if (jalan) return stop();
+  try {
+    QR = QR || new Html5Qrcode('reader', { verbose: false,
+      formatsToSupport: [FMT.QR_CODE, FMT.CODE_128, FMT.CODE_39, FMT.EAN_13, FMT.ITF, FMT.DATA_MATRIX].filter(v => v != null),
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    if (!kamList.length) { try { kamList = await Html5Qrcode.getCameras(); } catch (e) {} }
+    const src = kamIdx >= 0 && kamList[kamIdx] ? kamList[kamIdx].id : { facingMode: 'environment' };
+    await QR.start(src, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * .8), height: Math.floor(Math.min(h, w) * .55) }), aspectRatio: 1.333 },
+                   txt => hasilScan(txt), () => {});
+    jalan = true; $('btnCam').textContent = '⏹ Stop Kamera'; $('btnCam').classList.add('stop');
+  } catch (e) {
+    tampilBig('Kamera tidak bisa dibuka', (e && e.message || e) + ' — izinkan akses kamera di browser (harus HTTPS)', '#FEE2E2', '#B91C1C');
+  }
+}
+async function stop() {
+  try { if (QR && jalan) await QR.stop(); } catch (e) {}
+  jalan = false; torch = false; $('btnCam').textContent = '📷 Mulai Kamera'; $('btnCam').classList.remove('stop');
+}
+$('btnCam').onclick = mulai;
+$('btnFlip').onclick = async () => {
+  if (!kamList.length) { try { kamList = await Html5Qrcode.getCameras(); } catch (e) { return; } }
+  if (!kamList.length) return;
+  kamIdx = (kamIdx + 1) % kamList.length; LS.set('tt_cam', kamIdx);
+  tampilBig('🔄 ' + (kamList[kamIdx].label || 'kamera ' + (kamIdx + 1)), '', '#F1F5F9', '#334155');
+  if (jalan) { await stop(); mulai(); }
+};
+$('btnTorch').onclick = async () => {
+  if (!jalan) return;
+  try { torch = !torch; await QR.applyVideoConstraints({ advanced: [{ torch }] }); } catch (e) { torch = false; tampilBig('Senter tidak didukung kamera ini', '', '#F1F5F9', '#334155'); }
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && jalan) stop(); });
+
+// ---------- input manual / scanner bluetooth ----------
+$('btnMan').onclick = () => { const v = $('manual').value; $('manual').value = ''; ambilDN(v).forEach(dn => tambah(dn, 'ketik')); if (!ambilDN(v).length && v.trim()) hasilScan(v); };
+$('manual').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btnMan').click(); } });
+
+// ---------- pengaturan ----------
+function bukaSet() { $('sApi').value = CFG.api; $('sTok').value = CFG.tok; $('sNama').value = CFG.nama; $('setMsg').textContent = ''; $('sheet').classList.add('on'); }
+$('btnSet').onclick = bukaSet;
+$('sTutup').onclick = () => $('sheet').classList.remove('on');
+$('sSimpan').onclick = async () => {
+  CFG.api = $('sApi').value.trim(); CFG.tok = $('sTok').value.trim(); CFG.nama = $('sNama').value.trim();
+  LS.set('tt_api', CFG.api); LS.set('tt_tok', CFG.tok); LS.set('tt_nama', CFG.nama);
+  $('setMsg').style.color = '#0F766E'; $('setMsg').textContent = '⏳ tes koneksi…';
+  try { await init(); $('setMsg').textContent = '✅ Terhubung'; setTimeout(() => $('sheet').classList.remove('on'), 700); }
+  catch (e) { $('setMsg').style.color = '#B91C1C'; $('setMsg').textContent = '❌ ' + e.message; }
+};
+async function init() {
+  const r = await api({ action: 'init' });
+  if (r.alasan && r.alasan.length) { CFG.alasan = r.alasan; LS.set('tt_alasan', r.alasan); }
+  $('hSub').textContent = '✅ ' + r.nama;
+  renderModes(); setNet(true); kirim();
+  return r;
+}
+
+renderModes(); renderList();
+if (!CFG.api || !CFG.tok) bukaSet(); else init().catch(e => { $('hSub').textContent = '⚠ ' + e.message; });
+if ('serviceWorker' in navigator) {}   // (opsional) tidak memakai service worker agar update selalu langsung terpakai
+</script>
+</body>
+</html>
