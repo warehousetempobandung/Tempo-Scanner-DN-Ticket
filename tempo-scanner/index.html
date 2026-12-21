@@ -146,6 +146,7 @@ async function api(body) {
 
 // ---------- antrian (tetap tersimpan walau sinyal putus) ----------
 let Q = LS.get('tt_q', []), LOG = LS.get('tt_log', []), busy = false;
+Q = Q.map(q => LOG.find(l => l.id === q.id) || q);          // satukan objek antrian & riwayat setelah halaman dibuka ulang
 const simpanQ = () => { LS.set('tt_q', Q); LS.set('tt_log', LOG.slice(0, 80)); };
 function tambah(dn, sumber) {
   const M = MODES[MODE];
@@ -154,39 +155,54 @@ function tambah(dn, sumber) {
   }
   const al = [$('alSel').value, $('cat').value.trim(), CFG.nama ? 'oleh ' + CFG.nama : ''].filter(Boolean).join(' · ');
   const it = { id: Date.now() + '' + Math.random().toString(36).slice(2, 6), dn, mode: MODE, al, st: 'antri', t: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) };
-  Q.push(it); LOG.unshift(it); simpanQ(); renderList(); kirim();
+  Q.push(it); LOG.unshift(it); simpanQ(); renderList();
+  // v55: respon langsung di HP (tidak menunggu server) → bisa langsung scan DN berikutnya
+  tampilBig(M.ic + ' ' + dn + (MODE === 'CEK' ? ' · dicek…' : ' → ' + M.t.toUpperCase()), 'tercatat di HP · mengirim ke sheet…', '#F0FDF4', M.c);
+  bunyi(true);
+  clearTimeout(window._kt); window._kt = setTimeout(kirim, 600);     // tunggu sebentar → beberapa scan dikirim sekaligus
 }
 async function kirim() {
   if (busy || !Q.length) return;
   if (!navigator.onLine) { setNet(false); return; }
   busy = true;
-  const it = Q[0];
+  // v55: kirim SEKALIGUS semua antrian dengan mode & alasan yang sama (maks 30 DN per kirim)
+  const h = Q[0], batch = Q.filter(x => x.mode === h.mode && x.al === h.al).slice(0, 30);
+  const dns = batch.map(x => x.dn).join(' ');
   try {
-    if (it.mode === 'CEK') {
-      const r = await api({ action: 'cek', dn: it.dn });
-      const x = (r.list || [])[0] || {};
-      it.st = 'ok'; it.k = x.k; it.tahap = x.tahap; it.step = x.step; it.info = [x.cust, x.peracik && 'peracik ' + x.peracik, x.pick && 'pick ' + x.pick, x.gi && 'GI ' + x.gi].filter(Boolean).join(' · ');
-      it.lbl = x.lbl ? x.lbl + (x.lblAl ? ' · ' + x.lblAl : '') : '';
-      tampilBig('🔎 ' + it.dn, (x.tahap || '-') + (it.lbl ? ' · ' + it.lbl : ''), '#E0F2FE', '#075985'); bunyi(x.k !== 'x');
+    if (h.mode === 'CEK') {
+      const r = await api({ action: 'cek', dn: dns }), by = {};
+      (r.list || []).forEach(x => by[x.dn] = x);
+      batch.forEach(it => {
+        const x = by[it.dn] || {};
+        it.st = 'ok'; it.k = x.k; it.tahap = x.tahap; it.step = x.step;
+        it.info = [x.cust, x.peracik && 'peracik ' + x.peracik, x.pick && 'pick ' + x.pick, x.gi && 'GI ' + x.gi].filter(Boolean).join(' · ');
+        it.lbl = x.lbl ? x.lbl + (x.lblAl ? ' · ' + x.lblAl : '') : '';
+      });
+      const x = by[batch[batch.length - 1].dn] || {};
+      tampilBig('🔎 ' + batch[batch.length - 1].dn, (x.tahap || '-') + (x.lbl ? ' · ' + x.lbl : ''), '#E0F2FE', '#075985');
     } else {
-      const r = await api({ action: 'scan', mode: it.mode, dn: it.dn, alasan: it.al });
-      const x = (r.res || [])[0] || {};
-      it.st = !x.ok ? 'dup' : x.found ? 'ok' : 'nf';
-      it.info = x.ok ? (x.found ? [x.outlet, x.pic && 'PIC ' + x.pic, x.status].filter(Boolean).join(' · ') : 'tidak ditemukan di VL06O / Timwas — tetap dicatat')
-                     : 'sudah tercatat ' + x.jenis + (x.alasan ? ' · ' + x.alasan : '');
-      if (x.upd) it.info = 'alasan diperbarui → ' + x.alasan;
-      it.cnt = r.cnt;
-      const M = MODES[it.mode];
-      tampilBig(!x.ok ? '⚠ ' + it.dn + ' sudah tercatat' : M.ic + ' ' + it.dn + ' → ' + M.t.toUpperCase(), it.info,
-                !x.ok ? '#FEF3C7' : '#fff', !x.ok ? '#B45309' : M.c);
-      bunyi(x.ok && x.found);
+      const r = await api({ action: 'scan', mode: h.mode, dn: dns, alasan: h.al }), by = {};
+      (r.res || []).forEach(x => by[x.dn] = x);
+      let masalah = null;
+      batch.forEach(it => {
+        const x = by[String(it.dn).replace(/^0+/, '')] || by[it.dn] || {};
+        it.st = !x.ok ? 'dup' : x.found ? 'ok' : 'nf';
+        it.info = x.ok ? (x.found ? [x.outlet, x.pic && 'PIC ' + x.pic, x.status].filter(Boolean).join(' · ') : 'tidak ditemukan di VL06O / Timwas — tetap dicatat')
+                       : 'sudah tercatat ' + (x.jenis || '') + (x.alasan ? ' · ' + x.alasan : '');
+        if (x.upd) it.info = 'alasan diperbarui → ' + x.alasan;
+        if (it.st !== 'ok') masalah = it;
+      });
+      const M = MODES[h.mode];
+      if (masalah) { tampilBig('⚠ ' + masalah.dn + (masalah.st === 'dup' ? ' sudah tercatat' : ' tidak ditemukan'), masalah.info, '#FEF3C7', '#B45309'); bunyi(false); }
+      else { const l = batch[batch.length - 1]; tampilBig('✅ ' + batch.length + ' DN tersimpan · ' + M.t.toUpperCase(), l.dn + ' · ' + l.info, '#fff', M.c); }
       if (r.cnt) $('hSub').textContent = '❌ ' + r.cnt.BATAL + ' · 🔥 ' + r.cnt.PRIORITAS + ' · ✏️ ' + r.cnt.REVISI + ' · ⏸️ ' + r.cnt.HOLD;
     }
-    Q.shift(); setNet(true);
+    Q = Q.filter(x => batch.indexOf(x) < 0); setNet(true);
   } catch (e) {
     if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)) { setNet(false); busy = false; renderList(); setTimeout(kirim, 5000); return; }
-    it.st = 'err'; it.info = e.message; Q.shift();
-    tampilBig('❌ ' + it.dn, e.message, '#FEE2E2', '#B91C1C'); bunyi(false);
+    batch.forEach(it => { it.st = 'err'; it.info = e.message; });
+    Q = Q.filter(x => batch.indexOf(x) < 0);
+    tampilBig('❌ gagal kirim ' + batch.length + ' DN', e.message, '#FEE2E2', '#B91C1C'); bunyi(false);
   }
   busy = false; simpanQ(); renderList(); kirim();
 }
@@ -200,7 +216,7 @@ function renderList() {
   $('qInfo').textContent = Q.length ? '⏳ ' + Q.length + ' antri' : LOG.length ? LOG.length + ' scan' : '';
   $('list').innerHTML = LOG.slice(0, 40).map(x => {
     const M = MODES[x.mode] || MODES['DN Batal'];
-    const st = { antri: ['⏳ antri', '#94A3B8'], ok: [M.ic + ' ' + M.t, M.c], nf: ['⚠ tidak ditemukan', '#D97706'], dup: ['sudah ada', '#B45309'], err: ['gagal', '#DC2626'], undo: ['dihapus', '#64748B'] }[x.st];
+    const st = { antri: ['⏳ mengirim', '#94A3B8'], ok: [M.ic + ' ' + M.t, M.c], nf: ['⚠ tidak ditemukan', '#D97706'], dup: ['sudah ada', '#B45309'], err: ['gagal', '#DC2626'], undo: ['dihapus', '#64748B'] }[x.st];
     const bar = x.mode === 'CEK' && x.step != null ? '<div class="stp">' + [1, 2, 3, 4, 5].map(i => `<i style="background:${i <= x.step ? KC[x.k] || '#64748B' : '#E2E8F0'}"></i>`).join('') + '</div>' : '';
     return `<div class="it" style="border-left-color:${x.mode === 'CEK' ? KC[x.k] || '#0E7490' : st[1]}"><div class="t"><b>${esc(x.dn)}</b>
       <span><span class="pill" style="background:${x.mode === 'CEK' ? KC[x.k] || '#0E7490' : st[1]}">${x.mode === 'CEK' ? esc(x.tahap || '🔎 cek') : st[0]}</span>
